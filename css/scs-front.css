@@ -1,4 +1,8 @@
-
+/* Keep paddings and borders inside of the specified widths, regardless of the theme */
+.scrabble-solver,
+.scrabble-solver * {
+  box-sizing: border-box;
+}
 
 div.scrabble-notice {
   background-color: #f5f5c9;
@@ -82,12 +86,19 @@ a.scrabble-solver-clear-all:hover {
 }
 
 .scrabble-solver .input-container {
+    position: relative; /* anchor for the tooltip trigger and "clear field" link */
     width: 49%;
     /* margin: 5px; */
     display: inline-block;
     height: 37px;
     padding: 5px;
     margin-bottom: 10px;
+}
+
+/* make position of the fields independent from the line height used in the theme */
+.scrabble-solver .input-container input,
+.scrabble-solver .input-container select {
+  display: block;
 }
 
 .input-container.fullwidth {
@@ -109,10 +120,10 @@ a.scrabble-solver-clear-all:hover {
 
 /* Tooltip trigger inside input field */
 .scrabble-solver .input-container span.info {
-  float: right;
-  position: relative;
+  position: absolute;
   right: 0px;
-  top: -50px;
+  top: 0px;
+  margin: 5px 5px 0px 0px; /* same as padding of .input-container */
   text-decoration: none;
   font-weight: bold;
   color: #43306C;
@@ -186,11 +197,11 @@ a.scrabble-solver-clear-all:hover {
 }
 
 .scrabble-solver .input-container a.clear-input {
-  float: right;
-  position: relative;
+  position: absolute;
   height: 1px;
   right: 0px;
-  top: -50px;
+  top: 0px;
+  margin: 5px 5px 0px 0px; /* same as padding of .input-container */
   text-decoration: none;
   font-weight: bold;
   display:none;
@@ -278,6 +289,11 @@ a.scrabble-solver-clear-all:hover {
   margin: 10px auto;
   cursor: pointer;
   width: 100%;
+}
+
+.scrabble-solver input[type="submit"] {
+  padding: 20px;
+  font-size: 1.3rem;
 }
 
 .scrabble-solver input[type="submit"]:hover {

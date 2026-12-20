@@ -1040,7 +1040,7 @@ class Scs_Frontend extends Scs_Core {
     foreach ( $words_list as $i => $word ) {
       
       $commonClass = $word['c'] ? 'common-word' : '';
-      $out .= '<div class="single-word ' . $commonClass . '" data-frequency="' . $word['f'] . '">' . $word['w'] . '&ZeroWidthSpace;<span class="word-points">' . $word['p'] . '</span></div> ';
+      $out .= '<div class="single-word ' . $commonClass . '" data-frequency="' . $word['f'] . '">' . $word['w'] . '&#8203;<span class="word-points">' . $word['p'] . '</span></div> ';
     }
 
     $out .= '</div>'; // end .words-list-content

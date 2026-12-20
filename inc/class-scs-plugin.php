@@ -89,6 +89,7 @@ class Scs_Plugin extends Scs_Core {
       `points` int NOT NULL,
       `length` int NOT NULL,
       `sorted_letters` varchar(255) NOT NULL,
+      `frequency` bigint unsigned NOT NULL DEFAULT 0,
       PRIMARY KEY  (id),
       INDEX length_index (length),
       INDEX sorted_letters_index (sorted_letters)
@@ -129,7 +130,9 @@ class Scs_Plugin extends Scs_Core {
 			'ajax_url'			=> admin_url( 'admin-ajax.php' ),
 		) );
 		
-		wp_enqueue_style( 'scs-front', plugins_url('/css/scs-front.css', $this->plugin_root), array(), SCS_VERSION );
+		// add file modification time to the version, so browsers do not use outdated cached styles
+		$css_version = SCS_VERSION . '.' . filemtime( dirname( $this->plugin_root ) . '/css/scs-front.css' );
+		wp_enqueue_style( 'scs-front', plugins_url('/css/scs-front.css', $this->plugin_root), array(), $css_version );
 
 	}
   
