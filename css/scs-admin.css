@@ -1,0 +1,36 @@
+
+table.scs-table  {
+	border-collapse: collapse;
+  font-family: Tahoma, Geneva, sans-serif;
+  width: 100%;
+}
+
+table.scs-table td {
+	padding: 3px 15px;
+}
+
+table.scs-table td.word-break {
+  word-break: break-all;
+}
+
+table.scs-table thead th {
+	background-color: #54585d;
+	color: #ffffff;
+	font-weight: normal;
+	font-size: 13px;
+	border: 1px solid #54585d;
+  padding: 10px;
+}
+
+table.scs-table tbody td {
+	color: #636363;
+	border: 1px solid #dddfe1;
+}
+
+table.scs-table tbody tr {
+	background-color: #f9fafb;
+}
+
+table.scs-table tbody tr:nth-child(odd) {
+	background-color: #ffffff;
+}
