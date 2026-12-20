@@ -1,5 +1,10 @@
 <?php
 
+if ( ! defined( 'ABSPATH' ) ) {
+  exit; // no direct access
+}
+
+
 
 class Scs_Cache extends Scs_Core {
   
@@ -70,61 +75,6 @@ class Scs_Cache extends Scs_Core {
       $result = json_decode($row['results'], true );
     }
       
-    return $result;
-  }
-  
-  /**
-   * Depreacated.
-   */
-  public static function load_advanced( $letters, $starts_with = '', $ends_with = '', $contains = '', $exclude = '', $length = 0 ) {
-    global $wpdb;
-    
-    $result = false;
-    
-    $tablename_cache = $wpdb->prefix . self::TABLE_CACHE;
-    
-    $sql = "SELECT * FROM $tablename_cache AS c WHERE 1";
-    
-    $letters_clause = ''; 
-    $start_clause = '';
-    $end_clause = '';
-    $contains_clause = '';
-    $exclude_clause = '';
-    $length_clause = '';
-    $limit = ' LIMIT 1 ';
-    
-    if ( $letters ) {
-      $letters_clause = ' AND c.`letters` = "' . $letters . '" ';
-    }
-    
-     if ( $starts_with ) {
-      $start_clause = ' AND c.`starts_with` = "' . $starts_with . '" ';
-    }
-      
-    if ( $ends_with ) {
-      $end_clause = ' AND c.`ends_with` = "' . $ends_with . '" ';
-    }
-    
-    if ( $contains ) {
-      $contains_clause = ' AND c.`contains` = "' . $contains . '" ';
-    }
-    
-    if ( $exclude ) {
-      $exclude_clause = ' AND c.`exclude` = "' . $exclude . '" ';
-    }
-    
-    if ( $length ) {
-      $length_clause = ' AND c.`length` = "' . $length . '" ';
-    }
-    
-    $additional_clauses = $letters_clause . $start_clause . $end_clause . $contains_clause . $exclude_clause . $length_clause . $limit;
-    
-    $row = $wpdb->get_row( $sql . $additional_clauses, ARRAY_A );
-    
-    if ( $row ) {
-      $result = json_decode($row['results'], true );
-    }
-    
     return $result;
   }
   

@@ -1,5 +1,10 @@
 <?php
 
+if ( ! defined( 'ABSPATH' ) ) {
+  exit; // no direct access
+}
+
+
 /**
  * Basic class that contains common functions,
  * such as:
@@ -160,16 +165,22 @@ class Scs_Plugin extends Scs_Core {
   
   public function do_action() {
     
+    if ( ! current_user_can( 'manage_options' ) ) {
+      wp_die( esc_html__( 'Sorry, you are not allowed to do this.' ) );
+    }
+    
+    check_admin_referer( 'scs_generate_pages', 'scs_nonce' ); // protection from forged requests
+    
     $out = '';
     
     if ( isset($_POST['scs-template'] ) ) {
       $stored_options = get_option( 'scs_options', array() );
       
       $stored_options['default_template'] = $_POST['scs-template'];
-      $stored_options['parent_for_generated_pages'] = $_POST['scs-parent-page-id'];
-      $stored_options['author_id_for_generated_pages'] = $_POST['scs-author-user-id'];
-      $stored_options['page_with_search_form'] = $_POST['scs-search-page-id'];
-      $stored_options['page_gp_sidebar'] = $_POST['scs-sidebar'];
+      $stored_options['parent_for_generated_pages'] = intval( $_POST['scs-parent-page-id'] ?? 0 );
+      $stored_options['author_id_for_generated_pages'] = intval( $_POST['scs-author-user-id'] ?? 0 );
+      $stored_options['page_with_search_form'] = intval( $_POST['scs-search-page-id'] ?? 0 );
+      $stored_options['page_gp_sidebar'] = sanitize_key( $_POST['scs-sidebar'] ?? '0' );
       
       update_option( 'scs_options', $stored_options );
     }
@@ -178,7 +189,7 @@ class Scs_Plugin extends Scs_Core {
     switch ( $_POST['scs-button'] ) {
       case self::ACTION_PREVIEW:
         
-        $template = $_POST['scs-template'];
+        $template = wp_unslash( $_POST['scs-template'] );
         
         $out .= $this->generate_preview( $template );
     
@@ -218,10 +229,10 @@ class Scs_Plugin extends Scs_Core {
         }
         
         $settings = array(
-          'parent_page_id'   => $_POST['scs-parent-page-id'],
-          'amount'        => $_POST['scs-page-amount'],
-          'author_id'     => $_POST['scs-author-user-id'],
-          'sidebar'       => $_POST['scs-sidebar']
+          'parent_page_id'   => intval( $_POST['scs-parent-page-id'] ?? 0 ),
+          'amount'        => intval( $_POST['scs-page-amount'] ?? 0 ),
+          'author_id'     => intval( $_POST['scs-author-user-id'] ?? 0 ),
+          'sidebar'       => sanitize_key( $_POST['scs-sidebar'] ?? '0' )
         );
         
 				$out .= $this->generate_actual_pages( $template, $csv_data, $settings );
@@ -229,7 +240,7 @@ class Scs_Plugin extends Scs_Core {
 				break;
 			case self::ACTION_DELETE :
 
-        $parent_page_id = intval( $_POST['scs-delete-parent-page-id']);
+        $parent_page_id = intval( $_POST['scs-delete-parent-page-id'] ?? 0 );
 				$out .= $this->delete_pages( self::$option_values['author_id_for_generated_pages'], $parent_page_id );
 
 				break;
@@ -243,6 +254,14 @@ class Scs_Plugin extends Scs_Core {
   }
   
   public function do_linking_action() {
+    
+    if ( ! current_user_can( 'manage_options' ) ) {
+      wp_die( esc_html__( 'Sorry, you are not allowed to do this.' ) );
+    }
+    
+    check_admin_referer( 'scs_internal_linking', 'scs_nonce' ); // protection from forged requests
+    
+    $out = '';
     
     switch ( $_POST['scs-button'] ) {
 			case self::ACTION_UPDATE_PAGES :
@@ -305,7 +324,7 @@ class Scs_Plugin extends Scs_Core {
     if ( is_array( $csv_data ) && count( $csv_data ) ) {
       
       if ( $_FILES[ "scs-csv-file" ]['name'] != '' ) {
-        $file_name = $_FILES[ "scs-csv-file" ]['name'];
+        $file_name = sanitize_file_name( $_FILES[ "scs-csv-file" ]['name'] );
         $this->cache_csv_data( $csv_data, $file_name );
       }
       
@@ -316,6 +335,11 @@ class Scs_Plugin extends Scs_Core {
   }
   
   private function delete_pages( $author_id, $parent_page_id ) {
+    
+    // zero parent would match all top-level pages of the site
+    if ( $parent_page_id <= 0 ) {
+      return '<h3 style="color:red" >Parent page is not selected, nothing was deleted.</h3>';
+    }
     
     $scrabble_pages = get_pages( array( 
       'authors'     => $author_id,
@@ -367,7 +391,7 @@ class Scs_Plugin extends Scs_Core {
           $variables = self::read_variable_parameters( $page_params );
           $page_variables = '';
           foreach ( $variables as $key => $value ) {
-            $page_variables .= '{{v' . $key . '}}: ' . $value . '; ';
+            $page_variables .= '{{v' . $key . '}}: ' . esc_html( $value ) . '; ';
           }
         }
         else {
@@ -376,14 +400,14 @@ class Scs_Plugin extends Scs_Core {
 
         $i++;
 
-        $html .= '<tr><td>' . $page_params[0]. '</td>'
-          . '<td>' . $page_params[1]. '</td>'
-          . '<td>' . $page_params[2]. '</td>'
-          . '<td>' . $page_params[3]. '</td>'
-          . '<td>' . $page_params[4]. '</td>'
-          . '<td>' . $page_params[5]. '</td>'
-          . '<td>' . $page_params[6]. '</td>'
-          . '<td>' . $page_params[7]. '</td>'
+        $html .= '<tr><td>' . esc_html( $page_params[0] ) . '</td>'
+          . '<td>' . esc_html( $page_params[1] ) . '</td>'
+          . '<td>' . esc_html( $page_params[2] ) . '</td>'
+          . '<td>' . esc_html( $page_params[3] ) . '</td>'
+          . '<td>' . esc_html( $page_params[4] ) . '</td>'
+          . '<td>' . esc_html( $page_params[5] ) . '</td>'
+          . '<td>' . esc_html( $page_params[6] ) . '</td>'
+          . '<td>' . esc_html( $page_params[7] ) . '</td>'
           . '<td>' . $page_variables . '</td>'
           . '</tr>';
 
@@ -416,9 +440,9 @@ class Scs_Plugin extends Scs_Core {
           $page_content = 'No matching words found';
         }
         
-        $html .= '<div style="border: 1px solid black; margin:10px; padding: 10px;"><h4>Page #' . ( $key + 1) . ': ' . $page_title . '</h4>';
+        $html .= '<div style="border: 1px solid black; margin:10px; padding: 10px;"><h4>Page #' . ( $key + 1) . ': ' . esc_html( $page_title ) . '</h4>';
         
-        $html .= '<p>' .  $page_content. '</p></div>';
+        $html .= '<p>' . wp_kses_post( $page_content ) . '</p></div>';
       }
 
     }
@@ -504,9 +528,9 @@ class Scs_Plugin extends Scs_Core {
       $out .= 'Skipped pages with no results: <ul>';
       
       foreach ( $empty_pages as $j => $page_settings ) {
-        $out .=  '<li>' . $j . ') start: ' . $page_settings['starts_with'] 
-          . ', end: ' . $page_settings['ends_with'] . ', cointain: ' . $page_settings['contains'] 
-          . ', exclude: ' . $page_settings['excludes'] . ', length: ' . $page_settings['length'] . ', letters: ' . $page_settings['letters'] . '</li>';
+        $out .=  '<li>' . $j . ') start: ' . esc_html( $page_settings['starts_with'] ) 
+          . ', end: ' . esc_html( $page_settings['ends_with'] ) . ', cointain: ' . esc_html( $page_settings['contains'] ) 
+          . ', exclude: ' . esc_html( $page_settings['excludes'] ) . ', length: ' . esc_html( $page_settings['length'] ) . ', letters: ' . esc_html( $page_settings['letters'] ) . '</li>';
       }
       
       $out .= '</ul>';
@@ -518,7 +542,7 @@ class Scs_Plugin extends Scs_Core {
     $out .= '<table style="width: 100%;text-align: center;"><thead><th>Page title</th><th>Total</th><th>Longest word</th><th>Shortest</th><th>Most points</th></thead><tbody>';
     
     foreach ( $full_pages as $row ) {
-      $out .= '<tr><td>' . $row['title'] . '</td><td>' . $row['number_of_words'] . '</td><td>' . $row['longest_word'] . '</td>'
+      $out .= '<tr><td>' . esc_html( $row['title'] ) . '</td><td>' . $row['number_of_words'] . '</td><td>' . $row['longest_word'] . '</td>'
         . '<td>' . $row['shortest_word'] . '</td><td>' . $row['word_with_most_points'] . ', ' . $row['most_points_in_word'] . '</tr>';
     }
     
@@ -591,9 +615,9 @@ class Scs_Plugin extends Scs_Core {
       $out .= 'Skipped pages with no results: <ul>';
       
       foreach ( $empty_pages as $j => $page_settings ) {
-        $out .=  '<li>' . $j . ') start: ' . $page_settings['starts_with'] 
-          . ', end: ' . $page_settings['ends_with'] . ', cointain: ' . $page_settings['contains'] 
-          . ', exclude: ' . $page_settings['excludes'] . ', length: ' . $page_settings['length'] . ', letters: ' . $page_settings['letters'] . '</li>';
+        $out .=  '<li>' . $j . ') start: ' . esc_html( $page_settings['starts_with'] ) 
+          . ', end: ' . esc_html( $page_settings['ends_with'] ) . ', cointain: ' . esc_html( $page_settings['contains'] ) 
+          . ', exclude: ' . esc_html( $page_settings['excludes'] ) . ', length: ' . esc_html( $page_settings['length'] ) . ', letters: ' . esc_html( $page_settings['letters'] ) . '</li>';
       }
       
       $out .= '</ul>';
@@ -670,11 +694,12 @@ class Scs_Plugin extends Scs_Core {
     <br/>
     <br/>
     <form method="POST" enctype="multipart/form-data" >
+      <?php wp_nonce_field( 'scs_generate_pages', 'scs_nonce' ); ?>
 			  
       <h3><?php esc_html_e('CSV file with page list:', 'scs-solver'); ?></h3>
       
       <?php if ( $cached_csv_filename ): ?>
-        <h3 style="color: teal">Note: You have saved contents of CSV file in the cache: "<?php echo $cached_csv_filename; ?>"</h3>
+        <h3 style="color: teal">Note: You have saved contents of CSV file in the cache: "<?php echo esc_html( $cached_csv_filename ); ?>"</h3>
         
         <h4> It will be used if there is no file selected for upload.</h4>
       <?php endif; ?>
@@ -696,7 +721,7 @@ class Scs_Plugin extends Scs_Core {
         Any columns coming after "Letters" column are used as variable columns: <strong>{{v1}}</strong>, <strong>{{v2}}</strong>, <strong>{{v3}}</strong>, etc
       </div>
       <br><br>
-      <textarea name="scs-template" rows="20" cols="80"><?php echo stripslashes( self::$option_values['default_template'] );?></textarea>
+      <textarea name="scs-template" rows="20" cols="80"><?php echo esc_textarea( stripslashes( self::$option_values['default_template'] ) ); ?></textarea>
       <p class="description">
         Available placeholders:
         <?php echo Scs_Generator::render_placeholder_list(); ?>
@@ -727,7 +752,7 @@ class Scs_Plugin extends Scs_Core {
       
       <h2>Delete pages</h2>
       
-      <h4>Delete pages that are child of selected page and have "<?php echo $author_name; ?>"  as author:</h4>
+      <h4>Delete pages that are child of selected page and have "<?php echo esc_html( $author_name ); ?>"  as author:</h4>
       <?php 
       
         $args = [
@@ -861,6 +886,7 @@ class Scs_Plugin extends Scs_Core {
     ?>
     <br/>
     <form method="POST">
+      <?php wp_nonce_field( 'scs_internal_linking', 'scs_nonce' ); ?>
 
       <h4> URLs from your site are displayed in the first textarea. Copy URLs and put them into tiers as appropriate</h4>
       <p>Title and URL are separated by double colon. I.e. the format for each line is <strong>[link title] :: [link url]</strong></p>
@@ -880,21 +906,21 @@ class Scs_Plugin extends Scs_Core {
               Total: <?php echo $count_source; ?>
               <textarea id="scs-source" name="scs-source" style="width:100%;" rows="20"><?php 
                 foreach( $source_pages as $page_id => $page ) {
-                  echo $page[1] . " :: " . self::clean_page_url( $page[0], $home )."\r\n";
+                  echo esc_textarea( $page[1] . " :: " . self::clean_page_url( $page[0], $home ) )."\r\n";
                 } 
                 ?></textarea>
             </td>
             <td>
               Total: <?php echo $count_tier_1; ?>
-              <textarea id="scs-tier1" name="tier_1_urls" style="width:100%;" rows="20"><?php echo stripslashes(self::$option_values['tier_1_urls']); ?></textarea>
+              <textarea id="scs-tier1" name="tier_1_urls" style="width:100%;" rows="20"><?php echo esc_textarea( stripslashes( self::$option_values['tier_1_urls'] ) ); ?></textarea>
             </td>
             <td>
               Total: <?php echo $count_tier_2; ?>
-              <textarea id="scs-tier2" name="tier_2_urls" style="width:100%;" rows="20"><?php echo stripslashes(self::$option_values['tier_2_urls']); ?></textarea>
+              <textarea id="scs-tier2" name="tier_2_urls" style="width:100%;" rows="20"><?php echo esc_textarea( stripslashes( self::$option_values['tier_2_urls'] ) ); ?></textarea>
             </td>
             <td>
               Total: <?php echo $count_tier_3; ?>
-              <textarea id="scs-tier3" name="tier_3_urls" style="width:100%;" rows="20" ><?php echo stripslashes(self::$option_values['tier_3_urls']); ?></textarea>
+              <textarea id="scs-tier3" name="tier_3_urls" style="width:100%;" rows="20" ><?php echo esc_textarea( stripslashes( self::$option_values['tier_3_urls'] ) ); ?></textarea>
             </td>
           </tr>
         </tbody>
@@ -903,7 +929,7 @@ class Scs_Plugin extends Scs_Core {
       
       <h4>Title for the linking block</h4>
 
-      <input type="textr" name="scs-block-title" value="<?php echo stripslashes( self::$option_values['linking_block_title'] ); ?>"/><br/>
+      <input type="textr" name="scs-block-title" value="<?php echo esc_attr( stripslashes( self::$option_values['linking_block_title'] ) ); ?>"/><br/>
 
       
       <h4>Tier rates for the linking block</h4>
@@ -1000,7 +1026,7 @@ class Scs_Plugin extends Scs_Core {
         $link_title = $page['post_title'];
       }
       
-      $out = $prefix . '[ <a href="' . $link_url . '">' . $link_title . '</a> ]';
+      $out = $prefix . '[ <a href="' . self::escape_href( $link_url ) . '">' . esc_html( $link_title ) . '</a> ]';
     }
     else { // this is probably an external link
       
@@ -1009,7 +1035,7 @@ class Scs_Plugin extends Scs_Core {
         $link_title = 'Title unknown; URL = ' . $link_url;
       }
       
-      $out = $prefix . '[ <a href="' . $link_url . '">' . $link_title . '</a> ] - <span style="color: orange">External link? Not found on site</span>';
+      $out = $prefix . '[ <a href="' . self::escape_href( $link_url ) . '">' . esc_html( $link_title ) . '</a> ] - <span style="color: orange">External link? Not found on site</span>';
     }
     
     return $out;

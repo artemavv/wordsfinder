@@ -1,5 +1,10 @@
 <?php
 
+if ( ! defined( 'ABSPATH' ) ) {
+  exit; // no direct access
+}
+
+
 
 class Scs_Core {
 
@@ -23,6 +28,11 @@ class Scs_Core {
   public const MAX_SEARCH_RESULTS = 20000;
   
   public const MAX_SHOWN_WORDS = 30;
+  
+  // max number of symbols in the "Letters" input
+  public const MAX_LETTERS = 15;
+  
+  public const MAX_WILDCARDS = 2;
   
   // actions for Generate Pages
   protected const ACTION_GENERATE = 'Generate pages';
@@ -400,14 +410,21 @@ The longest of these words is {{longest_word}} and one of the shortest words con
   
 
   
+  /**
+   * Prepares URL for the "href" attribute. Unlike esc_url(), keeps relative URLs intact.
+   * 
+   * @param string $url
+   * @return string
+   */
+  public static function escape_href( $url ) {
+    return esc_attr( wp_kses_bad_protocol( (string) $url, wp_allowed_protocols() ) );
+  }
+
 	public static function log($data) {
 
-		$filename = pathinfo( __FILE__, PATHINFO_DIRNAME ) . DIRECTORY_SEPARATOR .'log.txt';
-		if ( isset($_REQUEST['scs_log_to_screen']) && $_REQUEST['scs_log_to_screen'] == 1 ) {
-			echo( 'log::<pre>' . print_r($data, 1) . '</pre>' );
-		}
-		else {
-			file_put_contents($filename, date("Y-m-d H:i:s") . " | " . print_r($data,1) . "\r\n\r\n", FILE_APPEND);
+		// never print to the screen or write into the publicly accessible plugin folder
+		if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+			error_log( 'WordsFinder | ' . print_r( $data, true ) );
 		}
 	}
 

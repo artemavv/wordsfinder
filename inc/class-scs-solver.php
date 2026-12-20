@@ -1,5 +1,10 @@
 <?php
 
+if ( ! defined( 'ABSPATH' ) ) {
+  exit; // no direct access
+}
+
+
 class Scs_Solver extends Scs_Core {
   
   
@@ -22,6 +27,24 @@ class Scs_Solver extends Scs_Core {
   public static function search( $letters, $starts_with = '', $ends_with = '', $contains = '', $exclude = '', $target_length = 0, $mode = 'scrabble' ) {
     
     global $wpdb;
+    
+    $letters      = trim( (string) $letters );
+    $starts_with  = trim( (string) $starts_with );
+    $ends_with    = trim( (string) $ends_with );
+    $contains     = trim( (string) $contains );
+    $exclude      = trim( (string) $exclude );
+    $target_length = max( 0, intval( $target_length ) );
+    
+    // These values come from site visitors and shortcodes, so nothing except letters may get into SQL queries
+    if ( ! self::are_valid_letters( $letters, true ) ) {
+      return false;
+    }
+    
+    foreach ( array( $starts_with, $ends_with, $contains, $exclude ) as $value ) {
+      if ( ! self::are_valid_letters( $value ) ) {
+        return false;
+      }
+    }
     
     $table_alias = self::$alias;
     $queries = array();
@@ -59,19 +82,19 @@ class Scs_Solver extends Scs_Core {
     $exclude_clause = '';
     
     if ( $starts_with ) {
-      $start_clause = ' AND ' . $table_alias . '.`word` LIKE "' . $starts_with . '%" ';
+      $start_clause = $wpdb->prepare( " AND $table_alias.`word` LIKE %s ", $wpdb->esc_like( $starts_with ) . '%' );
     }
       
     if ( $ends_with ) {
-      $end_clause = ' AND ' . $table_alias . '.`word` LIKE "%' . $ends_with . '" ';
+      $end_clause = $wpdb->prepare( " AND $table_alias.`word` LIKE %s ", '%' . $wpdb->esc_like( $ends_with ) );
     }
     
     if ( $contains ) {
-      $contains_clause = ' AND ' . $table_alias . '.`word` LIKE "%' . $contains . '%" ';
+      $contains_clause = $wpdb->prepare( " AND $table_alias.`word` LIKE %s ", '%' . $wpdb->esc_like( $contains ) . '%' );
     }
     
     if ( $exclude ) {
-      $exclude_clause = ' AND ' . $table_alias . '.`word` NOT LIKE "%' . $exclude . '%" ';
+      $exclude_clause = $wpdb->prepare( " AND $table_alias.`word` NOT LIKE %s ", '%' . $wpdb->esc_like( $exclude ) . '%' );
     }
     
     $additional_clauses = $start_clause . $end_clause . $contains_clause . $exclude_clause;
@@ -119,6 +142,23 @@ class Scs_Solver extends Scs_Core {
   }
   
   /**
+   * Checks that string is empty or has only A-Z letters (and wildcards, if allowed)
+   * 
+   * @param string $string
+   * @param bool $allow_wildcards
+   * @return bool
+   */
+  public static function are_valid_letters( $string, $allow_wildcards = false ) {
+    
+    if ( $allow_wildcards ) {
+      return preg_match( '/^[a-z?]{0,64}$/iD', $string ) === 1 
+        && substr_count( $string, self::WILDCARD ) <= self::MAX_WILDCARDS;
+    }
+    
+    return preg_match( '/^[a-z]{0,64}$/iD', $string ) === 1;
+  }
+  
+  /**
    * Input array $rows contains several arrays of P-words.
    * 
    * Each P-word is array with two values: the word itself, and its number of points.
@@ -145,27 +185,21 @@ class Scs_Solver extends Scs_Core {
   public static function ensure_proper_grouping( array $rows ) {
     
     $out = array();
+    $found_words = array();
     
     foreach ( $rows as $row ) {
       
       // each P-word is array with keys 'w' and 'p':  [ 'w' => LOAM 'p' => 6 ]
       foreach ( $row as $pword ) { 
         
-        $found_duplicate_word = false;
         $word_length = strlen($pword['w']);
         
         if ( ! isset( $out[$word_length] ) ) {
           $out[$word_length] = array();
         }
         
-        foreach ( $out[$word_length] as $existing_word ) {
-          if ( $existing_word['w'] == $pword['w'] ) {
-            $found_duplicate_word = true;
-            break; // skip duplicate words
-          }
-        }
-        
-        if ( ! $found_duplicate_word ) {
+        if ( ! isset( $found_words[ $pword['w'] ] ) ) { // skip duplicate words
+          $found_words[ $pword['w'] ] = true;
           $out[$word_length][] = $pword;
         }
       }
@@ -181,7 +215,7 @@ class Scs_Solver extends Scs_Core {
     global $wpdb;
     $table_name = $wpdb->prefix . self::TABLE_WORDS;
     $table_columns = self::prepare_columns_list();
-    
+    $target_length = intval( $target_length );
     
     $query = "SELECT $table_columns "
         . " FROM `$table_name` AS $table_alias "
@@ -262,10 +296,19 @@ class Scs_Solver extends Scs_Core {
     
     
     $length = strlen( $letters );
+    $target_length = intval( $target_length );
     
     $wildcard_count = substr_count( $letters, self::WILDCARD );
 
     $queries = array();
+    $variants = array();
+    
+    // The number of variants grows exponentially, so long sets of letters need another approach
+    $max_length_for_variants = array( 0 => 11, 1 => 8, 2 => 7 );
+    
+    if ( $length > ( $max_length_for_variants[ $wildcard_count ] ?? 0 ) ) {
+      return self::prepare_scrabble_queries_for_many_letters( $letters, $target_length );
+    }
 
     if ( $wildcard_count == 0 ) {
       $variants = self::sort_variants_by_length( self::generate_variants_for_each_length( $letters ), $length );
@@ -287,7 +330,7 @@ class Scs_Solver extends Scs_Core {
         
         $table_columns = self::prepare_columns_list();
         
-        $choice = "'" . implode( "','" , $strings ) . "'";
+        $choice = "'" . implode( "','" , esc_sql( $strings ) ) . "'";
         $queries[$length] = "SELECT $table_columns "
           . " FROM `$table_name` AS $table_alias "
           . " WHERE $table_alias.`length` = $length"
@@ -298,8 +341,52 @@ class Scs_Solver extends Scs_Core {
     return $queries;
   }
   
+  /**
+   * Prepares SQL queries (one for each word length) which find the same words as prepare_scrabble_queries_to_search_with_letters(),
+   * but do not enumerate all possible sets of letters.
+   * 
+   * For each word it counts how many of its letters are covered by the available letters.
+   * The word is suitable when wildcards are enough to cover the rest.
+   * 
+   * @param string $letters
+   * @param integer $target_length
+   * @return array
+   */
+  private static function prepare_scrabble_queries_for_many_letters( $letters, $target_length ) {
+    
+    global $wpdb;
+    $table_name = $wpdb->prefix . self::TABLE_WORDS;
+    $table_alias = self::$alias;
+    $table_columns = self::prepare_columns_list();
+    $target_length = intval( $target_length );
+    
+    $max_length = strlen( $letters );
+    $wildcard_count = substr_count( $letters, self::WILDCARD );
+    $covered = array( '0' );
+    
+    foreach ( count_chars( self::sort_letters( $letters ), 1 ) as $code => $amount ) {
+      $letter = esc_sql( chr( $code ) );
+      $covered[] = "LEAST( $amount, CHAR_LENGTH($table_alias.`sorted_letters`) - CHAR_LENGTH(REPLACE($table_alias.`sorted_letters`, '$letter', '')) )";
+    }
+    
+    $covered_letters = implode( ' + ', $covered );
+    $queries = array();
+    
+    for ( $length = $max_length; $length > 1; $length-- ) {
+      if ( ! $target_length || $target_length == $length ) {
+        $queries[$length] = "SELECT $table_columns "
+          . " FROM `$table_name` AS $table_alias "
+          . " WHERE $table_alias.`length` = $length"
+          . " AND $length - ( $covered_letters ) <= $wildcard_count";
+      }
+    }
+    
+    return $queries;
+  }
+  
   public static function prepare_wordle_condition_for_sorted_letters( $letters ) {
     
+    global $wpdb;
     $table_alias = self::$alias;
     
     // $letters string should have no wildcards "?"
@@ -307,7 +394,7 @@ class Scs_Solver extends Scs_Core {
     
     $like = '%' . implode('%', $sorted_letters_array ) . '%';
     
-    $condition = " $table_alias.`sorted_letters` LIKE \"" . $like  . "\" ";
+    $condition = $wpdb->prepare( " $table_alias.`sorted_letters` LIKE %s ", $like );
     
     return $condition;
   }
@@ -330,7 +417,11 @@ class Scs_Solver extends Scs_Core {
     $table_alias = self::$alias;
     $table_columns = self::prepare_columns_list();
     $letters = str_replace( self::WILDCARD, '',  $letters );
+    $target_length = intval( $target_length );
     
+    if ( $letters === '' ) { // there were only wildcards
+      return self::prepare_queries_to_search_without_letters( $target_length );
+    }
     
     if ( strlen( $letters ) > 7 ) { // limit max number of letters to 7 
       $letters = substr( $letters, 0, 7 );
@@ -346,7 +437,7 @@ class Scs_Solver extends Scs_Core {
     $permutations = self::generate_letter_permutations( $letters );
     
     foreach ( $permutations as $letter_array ) {
-      $clauses[] = ' '. $table_alias. '.`word` LIKE "%' . implode( '%', $letter_array ). '%" '; 
+      $clauses[] = ' '. $table_alias. '.`word` LIKE "%' . implode( '%', esc_sql( $letter_array ) ). '%" '; 
     }
     
     $clauses = array_unique( $clauses );

@@ -1,5 +1,10 @@
 <?php
 
+if ( ! defined( 'ABSPATH' ) ) {
+  exit; // no direct access
+}
+
+
 /**
  * Generates pages and prepares solver cache for each page.
  */

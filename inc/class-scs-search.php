@@ -1,5 +1,10 @@
 <?php
 
+if ( ! defined( 'ABSPATH' ) ) {
+  exit; // no direct access
+}
+
+
 class Scs_Search_Factory {
   
   const SORT_AZ = 'A_Z';

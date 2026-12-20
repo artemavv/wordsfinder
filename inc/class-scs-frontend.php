@@ -1,5 +1,10 @@
 <?php
 
+if ( ! defined( 'ABSPATH' ) ) {
+  exit; // no direct access
+}
+
+
 class Scs_Frontend extends Scs_Core {
 
   public static $validation_notices = array();
@@ -33,7 +38,7 @@ class Scs_Frontend extends Scs_Core {
       'ends_with' => $ends_with,
       'contains' => $contains,
       'excludes' => $excludes,
-      'length' => $length
+      'length' => intval( $length )
     );
     
     $root_url = get_permalink(self::$option_values['parent_for_generated_pages']);
@@ -44,7 +49,7 @@ class Scs_Frontend extends Scs_Core {
     
     foreach ( $link_blocks as $link_block ) {
       
-      $out .= "<h3 class='link-block-title'>" . $link_block['title'] . "</h3>";
+      $out .= "<h3 class='link-block-title'>" . esc_html( $link_block['title'] ) . "</h3>";
       
       $out .= "<div class='links-list'>";  
       $out .= self::render_link_block( $link_block );
@@ -73,11 +78,11 @@ class Scs_Frontend extends Scs_Core {
       
       $block_title = stripslashes( self::$option_values['linking_block_title'] );
     
-      $out .= "<div class='internal-linking-block-title'>" . $block_title . "</div>";
+      $out .= "<div class='internal-linking-block-title'>" . wp_kses_post( $block_title ) . "</div>";
       $out .= "<div class='internal-linking-block-body'>";  
 
       foreach( $links as $link_url => $link_title ) {
-        $out .= '<a href="' .$link_url . '">' . $link_title . '</a>';
+        $out .= '<a href="' . self::escape_href( $link_url ) . '">' . esc_html( $link_title ) . '</a>';
       }
 
       $out .= '</div>';
@@ -155,7 +160,7 @@ class Scs_Frontend extends Scs_Core {
     $out = '';
     
     foreach ( $link_block['links'] as $link_letter => $link_url ) {
-      $out .= '<a class="letter" href="' . $link_url . '">' . $link_letter . '</a>';
+      $out .= '<a class="letter" href="' . self::escape_href( $link_url ) . '">' . esc_html( $link_letter ) . '</a>';
     }
     
     return $out;
@@ -266,7 +271,7 @@ class Scs_Frontend extends Scs_Core {
     
     foreach ( $input_fields as $input_field_name => $input_field_default_value ) {
       if ( isset( $_POST[ $input_field_name ] ) ) {
-        $input[ $input_field_name ] = $_POST[ $input_field_name ];
+        $input[ $input_field_name ] = self::get_post_value( $input_field_name );
       }
       else { // here we are using variables that were produced by extract( shortcode_atts() )
         $input[ $input_field_name ] = $$input_field_name;
@@ -281,9 +286,9 @@ class Scs_Frontend extends Scs_Core {
     $magnifier_icon = '<svg alt="Search" style="position: absolute;right: 12px; top: 20%; cursor:pointer;" id="magnifier-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" style="transform:scale(1)"><path d="M16.32 14.9l5.39 5.4a1 1 0 0 1-1.42 1.4l-5.38-5.38a8 8 0 1 1 1.41-1.41zM10 16a6 6 0 1 0 0-12 6 6 0 0 0 0 12z"></path></svg>';
 		
     $out .= '
-      <form  class="scrabble-solver" action="' . $target_page_url .'" method="post" >
+      <form  class="scrabble-solver" action="' . esc_url( $target_page_url ) .'" method="post" >
         <div class="letter-field-containter" style="position:relative;" >
-          <input type="text" id="letters" class="big-letters" placeholder="Your letters" name="letters" value="' . $input['letters'] . '" style="border-radius: 16px;" />
+          <input type="text" id="letters" class="big-letters" placeholder="Your letters" name="letters" value="' . esc_attr( $input['letters'] ) . '" style="border-radius: 16px;" />
           ' . $magnifier_icon . '
         </div>
         <div class="all-fields-containter" style="border: 1px solid #b9b9b9; border-radius: 7px; padding:5px;" >
@@ -292,7 +297,7 @@ class Scs_Frontend extends Scs_Core {
             <div>
               <div class="input-container">
 
-                <input type="text" id="start" class="small-letters" placeholder="Starts with "  name="starts_with" value="' . $input['starts_with'] . '" />
+                <input type="text" id="start" class="small-letters" placeholder="Starts with "  name="starts_with" value="' . esc_attr( $input['starts_with'] ) . '" />
                 <span class="info sc-tooltip">?
                   <div class="top normal-position">
                     Find words that start with these letters (e.g. <strong>T</strong>&nbsp;&rArr;&nbsp;<strong>T</strong>rain, <strong>TH</strong>&nbsp;&rArr;&nbsp;<strong>TH</strong>ought)
@@ -303,7 +308,7 @@ class Scs_Frontend extends Scs_Core {
               </div>
 
               <div class="input-container">          
-                <input type="text" id="end" class="small-letters"  placeholder="Ends with"  name="ends_with" value="' . $input['ends_with'] . '" />
+                <input type="text" id="end" class="small-letters"  placeholder="Ends with"  name="ends_with" value="' . esc_attr( $input['ends_with'] ) . '" />
                 <span class="info sc-tooltip">?
                   <div class="top left-position">
                     Find words that end with these letters (e.g. <strong>T</strong>&nbsp;&rArr;&nbsp;car<strong>T</strong>, <strong>TH</strong>&nbsp;&rArr;&nbsp;pa<strong>TH</strong>)
@@ -314,7 +319,7 @@ class Scs_Frontend extends Scs_Core {
               </div>
               
               <div class="input-container">
-                <input type="text" id="contain"  class="small-letters" placeholder="Includes"  name="contains" value="' . $input['contains'] . '" />
+                <input type="text" id="contain"  class="small-letters" placeholder="Includes"  name="contains" value="' . esc_attr( $input['contains'] ) . '" />
                 <span class="info sc-tooltip">?
                   <div class="top normal-position">
                     Find words that contain letters in this order (e.g. <strong>TH</strong>&nbsp;&rArr;&nbsp;<strong>TH</strong>ought, pa<strong>TH</strong>, e<strong>TH</strong>os)
@@ -325,7 +330,7 @@ class Scs_Frontend extends Scs_Core {
               </div>
 
               <div class="input-container">  
-                <input type="text" id="exclude"  class="small-letters"  placeholder="Excludes"  name="exclude" value="' . $input['exclude'] . '" />
+                <input type="text" id="exclude"  class="small-letters"  placeholder="Excludes"  name="exclude" value="' . esc_attr( $input['exclude'] ) . '" />
                   <span class="info sc-tooltip">?
                   <div class="top left-position">
                     Only returns words that <strong>do not</strong> contain any of these letters (e.g. <strong>BCEFG</strong>&nbsp;&rArr;&nbsp;admin, dairy, hardy)
@@ -349,7 +354,7 @@ class Scs_Frontend extends Scs_Core {
             </div>
             
             <div class="submit-container">
-              <input type="submit" value="' . $button_text . '">
+              <input type="submit" value="' . esc_attr( $button_text ) . '">
             </div>
           
         </div>
@@ -463,18 +468,34 @@ class Scs_Frontend extends Scs_Core {
         </div>';
     }
     else {
-      $out = '<input type="hidden" name="sort_order" value="' . $selected_sort . '" >';
-      $out .= '<input type="hidden" name="group" value="' . $selected_group . '" >';
+      $out = '<input type="hidden" name="sort_order" value="' . esc_attr( $selected_sort ) . '" >';
+      $out .= '<input type="hidden" name="group" value="' . esc_attr( $selected_group ) . '" >';
     }
       
     return $out;
   }
 
 
+  /**
+   * Safely reads a text value from POST request.
+   * 
+   * @param string $key
+   * @param string $default
+   * @return string
+   */
+  private static function get_post_value( $key, $default = '' ) {
+    
+    if ( ! isset( $_POST[ $key ] ) || ! is_string( $_POST[ $key ] ) ) {
+      return $default;
+    }
+    
+    return sanitize_text_field( wp_unslash( $_POST[ $key ] ) );
+  }
+  
   public static function check_inputs() {
     
-    if ( isset( $_POST['letters'] ) && $_POST['letters'] != '' ) {
-      $check_results = self::validate_search( $_POST['letters'], $_POST['search_mode'] );
+    if ( self::get_post_value( 'letters' ) != '' ) {
+      $check_results = self::validate_search( self::get_post_value( 'letters' ), self::get_post_value( 'search_mode' ) );
         
       if ( isset( $check_results[ self::TOO_SHORT ]) ) {
         self::$validation_notices[] = 'The entered "Letters" input is too short, must have at least two symbols';
@@ -497,8 +518,8 @@ class Scs_Frontend extends Scs_Core {
       }
     }
       
-    if ( isset($_POST['starts_with']) && $_POST['starts_with'] != '' ) {
-      $check_start = self::validate_string( $_POST['starts_with'], $_POST['letters'] ?? '' );
+    if ( self::get_post_value( 'starts_with' ) != '' ) {
+      $check_start = self::validate_string( self::get_post_value( 'starts_with' ), self::get_post_value( 'letters' ) );
 
       if ( isset( $check_start[ self::TOO_LONG ]) ) {
         self::$validation_notices[] = 'The "starts with" is longer than letters list';
@@ -509,8 +530,8 @@ class Scs_Frontend extends Scs_Core {
       }
     }
 
-    if ( isset($_POST['ends_with']) && $_POST['ends_with'] != '' ) {
-      $check_end = self::validate_string( $_POST['ends_with'], $_POST['letters'] ?? '');
+    if ( self::get_post_value( 'ends_with' ) != '' ) {
+      $check_end = self::validate_string( self::get_post_value( 'ends_with' ), self::get_post_value( 'letters' ));
 
       if ( isset( $check_end[ self::TOO_LONG ]) ) {
         self::$validation_notices[] = 'The "ends with" is longer than letters list';
@@ -522,8 +543,8 @@ class Scs_Frontend extends Scs_Core {
     }
     
     
-    if ( isset($_POST['contains']) && $_POST['contains'] != '' ) {
-      $check_contain = self::validate_string( $_POST['contains'], $_POST['letters'] ?? '');
+    if ( self::get_post_value( 'contains' ) != '' ) {
+      $check_contain = self::validate_string( self::get_post_value( 'contains' ), self::get_post_value( 'letters' ));
 
       if ( isset( $check_contain[ self::TOO_LONG ]) ) {
         self::$validation_notices[] = 'The "contains" string is longer than letters list';
@@ -534,8 +555,8 @@ class Scs_Frontend extends Scs_Core {
       }
     }
     
-    if ( isset($_POST['exclude']) && $_POST['exclude'] != '' ) {
-      $check_exclude = self::validate_string( $_POST['exclude'], $_POST['letters'] ?? '');
+    if ( self::get_post_value( 'exclude' ) != '' ) {
+      $check_exclude = self::validate_string( self::get_post_value( 'exclude' ), self::get_post_value( 'letters' ));
 
       if ( isset( $check_exclude[ self::TOO_LONG ]) ) {
         self::$validation_notices[] = 'The "exclude" is longer than letters list';
@@ -616,6 +637,11 @@ class Scs_Frontend extends Scs_Core {
     }
     
     $results = array();
+    
+    // too many letters would make the search very slow
+    if ( strlen( trim( (string) self::$target['letters'] ) ) > self::MAX_LETTERS ) {
+      return $results;
+    }
       
     $factory = new Scs_Search_Factory();
     
@@ -719,18 +745,18 @@ class Scs_Frontend extends Scs_Core {
     if ( $_POST ) { // use POST parameters to set search params 
 
       $allow_show_more_button = false;
-      $group_by_length = $_POST['group'] ?? true;
-      $sort = $_POST['sort_order'] ?? self::SORT_FREQUENCY;
+      $group_by_length = self::get_post_value( 'group', true );
+      $sort = self::get_post_value( 'sort_order', self::SORT_FREQUENCY );
 
       
       self::$target = array(
-        'letters'         => $_POST['letters'], // these letters may be unsorted
-        'starts_with'     => $_POST['starts_with'],
-        'ends_with'       => $_POST['ends_with'],
-        'contains'        => $_POST['contains'],
-        'excludes'        => $_POST['exclude'],
-        'length'          => $_POST['length'],
-        'search_mode'     => $_POST['search_mode'],
+        'letters'         => self::get_post_value( 'letters' ), // these letters may be unsorted
+        'starts_with'     => self::get_post_value( 'starts_with' ),
+        'ends_with'       => self::get_post_value( 'ends_with' ),
+        'contains'        => self::get_post_value( 'contains' ),
+        'excludes'        => self::get_post_value( 'exclude' ),
+        'length'          => self::get_post_value( 'length' ),
+        'search_mode'     => self::get_post_value( 'search_mode' ),
         'sort'            => strtoupper($sort)
       );
     }
